@@ -1,0 +1,83 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>1kb WebGL demo（読める版）</title>
+<!-- index.html（1,012 バイト）と同じ絵を出す、展開してコメントを付けた版。?t=秒 で時刻を止める -->
+<canvas id="c" style="position:fixed;inset:0"></canvas>
+<script>
+const c = document.getElementById('c');
+const W = c.width = innerWidth, H = c.height = innerHeight;
+const gl = c.getContext('webgl2');
+
+// 頂点シェーダー: 頂点バッファなしで、画面を覆う大きな三角形を1枚出す。
+// gl_VertexID = 0,1,2 → (-1,-1) (3,-1) (-1,3)。画面の四角はこの三角形の内側に収まる
+const vs = `#version 300 es
+void main() {
+  int i = gl_VertexID;
+  gl_Position = vec4(i % 2 * 4 - 1, i / 2 * 4 - 1, 0, 1);
+}`;
+
+const fs = `#version 300 es
+precision highp float;
+uniform vec3 r;   // (幅, 高さ, 秒)
+out vec4 o;
+float s;          // 折り返しで空間を何倍に拡大したか（距離を元の尺度に戻すのに使う）
+
+// 距離関数: 点 p から、フラクタルの表面までのおおよその距離
+float M(vec3 p) {
+  // 奥（z）に進むほど xy 平面をねじる。cos(a + vec4(0,33,11,0)) は
+  // ≒ (cos a, -sin a, sin a, cos a) になる短縮の定番（33 ≒ 10.5π, 11 ≒ 3.5π）
+  p.xy *= mat2(cos(p.z * .2 + vec4(0, 33, 11, 0)));
+  float k;
+  s = 1.;
+  for (int j = 0; j++ < 8;) {
+    p = 2. * fract(p * .5 + .5) - 1.;  // 空間を一辺2の箱に折りたたむ（無限に繰り返す）
+    k = 1.3 / dot(p, p);               // 球で反転する（中心に近いほど大きく拡大）
+    p *= k;
+    s *= k;                            // 拡大率を貯める
+  }
+  // 箱の折りたたみ＋球の反転を8回 → アポロニウスの詰め込み型のフラクタル。
+  // y=0 の平面までの距離を、貯めた拡大率で割って元の空間の距離に戻す
+  return abs(p.y) / s * .2;
+}
+
+void main() {
+  float t = r.z, z = 0., d = 1., i = 0., q;
+  vec3 D = normalize(vec3(gl_FragCoord.xy * 2. - r.xy, r.y)); // 視線の向き
+  vec3 cam = vec3(0, .7, t * .3);                             // カメラは毎秒 0.3 ずつ奥へ
+  vec3 p;
+  // レイマーチング: 表面までの距離ぶん進む、を最大99回。距離が十分小さくなったら止める
+  for (; i++ < 99. && d > z / 1e3;) {
+    p = cam + z * D;
+    z += d = M(p);
+  }
+  q = log(s);  // 拡大率（どれだけ深い入れ子か）→ 色相に使う
+  // 法線: 3軸方向に少しずらした距離の差。視線との内積を明るさに使う（光源＝カメラ）
+  vec2 e = vec2(z / 1e3, 0);
+  t = abs(dot(normalize(vec3(M(p + e.xyy), M(p + e.yxy), M(p + e.yyx)) - d), D));
+  vec3 col = (1. + cos(q + r.z + vec3(0, 1, 2)))  // 入れ子の深さと時間で回る虹色
+           * t                                    // 面の向き（拡散光）
+           * (1. - i / 99.)                       // 歩数が多い所（隙間・縁）ほど暗く＝簡易AO
+           + pow(t, 60.);                         // 正面を向いた所だけ白く光る（ハイライト）
+  o = vec4(sqrt(col) / exp(z * .15), 1);          // sqrt でガンマ補正、遠いほど暗く（霧）
+}`;
+
+const P = gl.createProgram();
+for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(sh));
+  gl.attachShader(P, sh);
+}
+gl.linkProgram(P);
+gl.useProgram(P);
+const uR = gl.getUniformLocation(P, 'r');
+
+const fixed = new URLSearchParams(location.search).get('t');
+function frame(ms) {
+  gl.uniform3f(uR, W, H, fixed !== null ? Number(fixed) : ms / 1e3);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (fixed === null) requestAnimationFrame(frame);
+}
+frame(0);
+</script>
