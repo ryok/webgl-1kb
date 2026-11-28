@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>1kb AV demo · export</title>
+<!-- index.html のコードを読み込み、時刻を t = フレーム番号/60 に差し替えてオフライン描画する（音は鳴らさない）。
+     ?export=landscape|portrait|square&sec=32 → mp4（映像のみ）。音は node render-audio.mjs の WAV を ffmpeg で合わせる -->
+<body style="margin:0;background:#000">
+<script type="module">
+import { Recorder } from './recorder.js';
+const q = new URLSearchParams(location.search);
+const src = (await (await fetch('./index.html', { cache: 'no-store' })).text());
+document.body.insertAdjacentHTML('afterbegin', src.match(/^<canvas[^>]*>/)[0]);
+let js = src.match(/<script>([\s\S]*)<\/script>/)[1];
+const swap = (a, b) => { if (!js.includes(a)) throw new Error('not found: ' + a); js = js.replace(a, b); };
+swap('Q.start();', '');                                    // 音は鳴らさない
+swap('A.currentTime', 'window.T');                         // 時計をフレーム番号から
+swap('F=_=>requestAnimationFrame(F,', 'F=_=>(viewport(0,0,W=c.width,H=c.height),'); // ループせず1枚描く
+window.T = 0;
+(0, eval)(js);
+const rec = new Recorder(c);
+const sec = Number(q.get('sec') || 32);
+window.__exp = { rec, done: false };
+await rec.exportOffline(q.get('export') || 'landscape', sec, (t) => { window.T = t; F(); }, '1kb-av');
+window.__exp.done = true;
+</script>
