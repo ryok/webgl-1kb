@@ -3,9 +3,9 @@
 r/creativecoding「1kb WebGL demo (2 lines of code)」の再現と、それに曲を入れた小品（RIOKADA、2026-11）。
 
 - 見る: https://ryok.github.io/webgl-1kb/ （クリックで音と動きが始まる。WebGL2 が必要）
-- 元のコード: r/creativecoding の投稿 https://www.reddit.com/r/creativecoding/comments/1y5yjc0/1kb_webgl_demo_2_lines_of_code/ （フラクタルの描き方は投稿者のコードのもの。曲と、音と絵をつなぐ式を足した）
+- 元のコード: r/creativecoding の u/Tasty-Ad-3753 の投稿（2026-11-26）https://www.reddit.com/r/creativecoding/comments/1y5yjc0/1kb_webgl_demo_2_lines_of_code/ （フラクタルの描き方は投稿者のコードのもの。曲と、音と絵をつなぐ式を足した）
 
-A 1.6 KB HTML file where the same two formula strings drive both the song (Web Audio) and the fractal (GLSL). Based on the "1kb WebGL demo" posted to r/creativecoding.
+A 1.6 KB HTML file where the same two formula strings drive both the song (Web Audio) and the fractal (GLSL). Based on the "1kb WebGL demo" posted to r/creativecoding by u/Tasty-Ad-3753.
 
 ## 作品（`index.html`、1,590 バイト）
 
